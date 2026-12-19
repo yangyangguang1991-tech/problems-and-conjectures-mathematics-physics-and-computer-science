@@ -1,0 +1,12 @@
+.DS_Store
+Thumbs.db
+.env
+.env.*
+*.log
+*.key
+*.pem
+*.pfx
+node_modules/
+__pycache__/
+.vscode/
+.idea/

@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "Use this citation for the index. For individual problems, cite the original source and the corresponding volume entry and edition."
+type: software
+title: "Problems and Conjectures: Mathematics, Physics and Computer Science"
+authors:
+  - family-names: "Yang"
+    given-names: "Yang-Guang"
+    orcid: "https://orcid.org/0000-0001-9236-7544"
+repository-code: "https://github.com/yangyangguang1991-tech/problems-and-conjectures-mathematics-physics-and-computer-science"
+url: "https://yangyangguang1991-tech.github.io/problems-and-conjectures-mathematics-physics-and-computer-science/"
+license:
+  - CC-BY-4.0
+  - MIT
+abstract: "An index of independent volumes on problems and conjectures in mathematics, physics, and computer science, with references to partial results, proofs, and counterexamples."
