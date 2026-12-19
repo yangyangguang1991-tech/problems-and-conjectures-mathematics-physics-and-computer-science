@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "Use this citation for the index. For individual problems, cite the original source and the corresponding volume entry and edition."
+message: "Use this citation for the index. For an individual record, cite its sources, identifier, volume, and edition."
 type: software
 title: "Problems and Conjectures: Mathematics, Physics and Computer Science"
 authors:
@@ -11,4 +11,4 @@ url: "https://yangyangguang1991-tech.github.io/problems-and-conjectures-mathemat
 license:
   - CC-BY-4.0
   - MIT
-abstract: "A browser-based index of independent research volumes and individual problems in mathematics, physics, and computer science. Readers can filter entries by source, topic, status, and verification, and follow the recorded history of a question."
+abstract: "An index of problems and conjectures in mathematics, physics, and computer science. Readers can browse general and thematic volumes, trace links between research objects, problem families, and articles, and examine the results reported for each question in a joint study."

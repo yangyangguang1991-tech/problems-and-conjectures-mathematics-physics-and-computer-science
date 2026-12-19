@@ -10,3 +10,23 @@ node_modules/
 __pycache__/
 .vscode/
 .idea/
+
+# The directory discovers volumes at read time. Keep publication files outside Git.
+volume.json
+catalog.json
+ENTRY.json
+OBJECT.json
+FAMILY.json
+ARTICLE.json
+entries/
+objects/
+families/
+articles/
+volumes/
+*-[0-9][0-9]/
+*-[0-9][0-9][0-9]*/
+*.csv
+*.zip
+*.tar.gz
+*.pdf
+*.tex

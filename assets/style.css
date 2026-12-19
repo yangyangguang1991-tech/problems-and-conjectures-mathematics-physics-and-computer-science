@@ -71,15 +71,22 @@ select { min-width: 0; max-width: 100%; text-overflow: ellipsis; background: #ff
 .action { color: var(--accent) }
 .action:hover { color: #95441c; text-decoration: underline; text-underline-offset: .24em }
 .sources { gap: 1.35rem }
-.toolbar { display: grid; grid-template-columns: auto 1fr auto; gap: .85rem }
-.tabs { gap: 0; align-items: stretch }
-.tabs button, .control, .search, #filters select, .order select {
+.toolbar { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: .8rem }
+.tabs { display: grid; grid-template-columns: 1fr 1.35fr 1.35fr 1fr 1fr; gap: .42rem; margin-bottom: 1rem }
+.tabs button, .control, .search, #filters select, #volumeType, .order select {
   border: 1px solid #a5b2c3; background: transparent; border-radius: .28rem;
 }
-.tabs button, .control { padding: .64rem 1.05rem }
-.tabs button { border-radius: 0; min-width: 6rem }
-.tabs button:first-child { border-radius: .28rem 0 0 .28rem }
-.tabs button:last-child { border-left: 0; border-radius: 0 .28rem .28rem 0 }
+.control { padding: .64rem 1.05rem }
+#volumeType { background: white; padding: .55rem .75rem }
+#volumeType.active { color: var(--accent); border-color: currentColor; font-weight: 600 }
+.tabs button {
+  min-width: 0; padding: .72rem .38rem; border-color: #d8dee7; background: #eef1f5;
+  display: flex; align-items: center; justify-content: center; gap: .54rem; font-weight: 600;
+}
+.tabs span {
+  display: inline-block; font-size: .8rem; font-variant-numeric: tabular-nums;
+  opacity: .84; font-weight: 400;
+}
 .tabs button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink) }
 .control[aria-expanded="true"], .control:hover:enabled, .tabs button[aria-pressed="false"]:hover { background: #e7edf6; color: #243f78; border-color: #778eb2 }
 .search { background: #fff; padding: .63rem .95rem; min-width: 0; color: var(--muted) }
@@ -101,6 +108,21 @@ input::placeholder { color: #597089; opacity: 1 }
 #retry { margin-left: auto; flex-shrink: 0 }
 #warnings { padding: .85rem 1rem; border-left: 3px solid #a4471c; background: #f6edde; margin-bottom: 1rem; font-size: .9rem; overflow-wrap: anywhere }
 #warnings ul { padding-left: 1.2rem; margin: .6rem 0 0 }
+#scope {
+  display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center;
+  background: #edf1f7; padding: .85rem 1.2rem; margin-bottom: 1rem; gap: .6rem;
+  color: #354862; font-size: .88rem;
+}
+#scope span { max-width: 76ch }
+#joint { border: 1px solid #7284a0; padding: .4rem .8rem; border-radius: .28rem }
+#joint[aria-pressed="true"] { background: var(--ink); color: white }
+.relations { display: flex; gap: 0 1.2rem; flex-wrap: wrap }
+.relations details { max-width: 100%; margin-top: .4rem }
+.relations details[open] { width: 100% }
+.relations ul { list-style: none; padding: 0 0 0 .95rem; border-left: 2px solid #b5c5db; margin: .55rem 0 }
+.relations li + li { margin-top: .72rem }
+.relations li .action { font-size: .94rem; margin-top: 0; line-height: 1.4 }
+.relations li p { margin: .22rem 0; font-size: .86rem; color: #354862 }
 article, #about { display: grid; grid-template-columns: minmax(0,25%) minmax(0,1fr); gap: 6%; border-top: 1px solid var(--line) }
 article { padding-block: 1.7rem; overflow-wrap: anywhere }
 article h3 { font-size: 1.63rem; text-wrap: pretty }
@@ -130,6 +152,7 @@ footer a { text-decoration: none }
   .wrap { width: 91% }
   #filters { grid-template-columns: repeat(2,minmax(0,1fr)) }
   .toolbar, .order { gap: .62rem }
+  .tabs button { flex-direction: column; font-size: .86rem; line-height: 1.24; gap: .26rem }
   article, #about { grid-template-columns: minmax(0,1fr); gap: .9rem }
   article > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .9rem }
   .category { margin: 0 }
@@ -151,7 +174,13 @@ footer a { text-decoration: none }
   .toolbar { grid-template-columns: minmax(0,1fr) auto }
   .search { grid-column: 1/-1; grid-row: 1; padding-inline: .65rem }
   .search input { font-size: 1rem }
-  .tabs button { flex: 1; min-width: 0; padding-inline: .38rem }
+  .tabs { grid-template-columns: repeat(6,minmax(0,1fr)); margin-bottom: .68rem }
+  .tabs button { grid-column: span 2; font-size: .82rem; padding: .65rem .2rem; gap: .17rem }
+  .tabs button:nth-child(2), .tabs button:nth-child(3) { grid-column: span 3; grid-row: 2 }
+  .tabs button:first-child, .tabs button:nth-child(n+4) { grid-row: 1 }
+  .tabs button { flex-flow: row wrap; gap: .2rem .35rem }
+  #volumeType { padding: .55rem .35rem }
+  .relations { flex-direction: column; align-items: flex-start }
   .control { padding-inline: .74rem }
   #filters { gap: .68rem; padding: .8rem; margin-top: .65rem }
   #filters label { font-size: .75rem }

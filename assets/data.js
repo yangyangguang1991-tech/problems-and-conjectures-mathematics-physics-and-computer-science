@@ -1,3 +1,5 @@
+import {kinds, groups, references, connect} from './relations.js?directory=3'
+
 // Public discovery and normalization. This module has no persistent catalog.
 const owner = 'yangyangguang1991-tech'
 const hub = 'problems-and-conjectures-mathematics-physics-and-computer-science'
@@ -89,6 +91,9 @@ function publication(repo, meta, branch) {
   const identifier = text(meta.identifier, 80)
   const series = text(meta.series) || title
   const number = integer(meta.volume, 1)
+  const label = fold(text(meta.volume_type))
+  const volumeType = ['general', 'comprehensive', 'anthology', 'mixed'].includes(label) ? 'General'
+    : ['thematic', 'specialized', 'specialist', 'topic'].includes(label) ? 'Thematic' : 'Unspecified'
   const description = text(meta.description, 620) || text(repo.description, 620)
   const base = url + '/blob/' + branch + '/'
   const links = new Map()
@@ -107,9 +112,9 @@ function publication(repo, meta, branch) {
   return {
     name: repo.name, url, base, branch, identifier, title, series, number, edition,
     language: text(meta.language, 50), description, links, declared: integer(meta.entries),
-    disciplines: fields, subjects, entries: [], warnings: [],
+    disciplines: fields, subjects, volumeType, ...groups(() => []), warnings: [],
     updated: date(meta.updated) || date(text(repo.pushed_at).slice(0, 10)),
-    terms: fold([repo.name, identifier, title, series, number, edition, description, ...fields, ...subjects].join(' '))
+    terms: fold([repo.name, identifier, title, series, number, edition, volumeType, description, ...fields, ...subjects].join(' '))
   }
 }
 
@@ -120,11 +125,11 @@ function reference(s) {
   const url = external(s?.url)
   return { name: name || (url ? new URL(url).hostname : ''), id, url }
 }
-function entry(row, vol) {
+function record(row, vol, kind) {
   if (!object(row)) return null
-  const id = text(row.global_id) || text(row.identifier) || text(row.id)
-  const title = text(row.title, 380)
-  if (!id || !title) return null
+  const id = text(row.global_id, 181) || text(row.identifier, 181) || text(row.id, 181)
+  const title = text(row.title, 380) || text(row.name, 380)
+  if (!id || id.length > 180 || !fold(id) || !title) return null
   const fields = labels(row.disciplines ?? row.discipline)
   const subjects = labels([...array(row.subject), ...array(row.subjects), ...array(row.topics), row.field])
   if (!fields.length) fields.push(...vol.disciplines)
@@ -142,15 +147,19 @@ function entry(row, vol) {
   const origin = text(row.origin, 90)
   const type = text(row.type, 90)
   const summary = text(row.summary ?? row.description ?? row.abstract, 1250)
+  const authors = labels(row.authors ?? row.author)
   const links = new Map()
-  for (const [label, value] of [['Entry', row.path], ['Article', row.article], ['PDF', row.pdf],
-    ['Proof', row.proof], ['Code', row.code], ['References', row.references_path]]) {
+  const primary = {entries: 'Entry', objects: 'Object', families: 'Family', articles: 'Paper'}
+  for (const [label, value] of [[primary[kind], row.path], ['Article', row.article], ['PDF', row.pdf],
+    ['TeX', row.tex], ['Proof', row.proof], ['Code', row.code], ['References', row.references_path]]) {
     const path = relative(value)
     if (path) links.set(vol.base + path, label)
   }
-  const terms = fold([id, title, type, origin, status, summary, updated, ...fields, ...subjects,
+  const doi = text(row.doi, 256).replace(/^https:\/\/doi\.org\//i, '')
+  if (/^10\.\d{4,9}\/\S+$/.test(doi)) links.set('https://doi.org/' + doi, 'DOI')
+  const terms = fold([id, title, type, doi, ...authors, origin, status, summary, updated, ...fields, ...subjects,
     ...verification, ...refs.flatMap(s => [s.name, s.id]), ...labels(row.keywords)].join(' '))
-  return {id, title, type, summary, status, verification, origin, disciplines: fields, subjects,
+  return {id, kind, refsTo: references(row, kind, text), authors, title, type, summary, status, verification, origin, disciplines: fields, subjects,
     refs, history, updated, links, terms, volume: vol}
 }
 
@@ -160,8 +169,12 @@ async function scan(root, repo, vol) {
   const tree = await read('https://api.github.com/repos/' + owner + '/' + repo.name +
     '/git/trees/' + ref + '?recursive=1', 18000)
   if (!Array.isArray(tree?.tree) || tree.truncated !== false) throw new Error('Incomplete tree')
-  const records = tree.tree.filter(f => f.type === 'blob' && /^entries\/[\w.-]+\/ENTRY\.json$/.test(f.path) &&
-    relative(f.path))
+  const filenames = {entries:'ENTRY', objects:'OBJECT', families:'FAMILY', articles:'ARTICLE'}
+  const records = tree.tree.filter(f => {
+    if (f?.type !== 'blob' || !relative(f.path)) return false
+    const [kind, folder, file, extra] = f.path.split('/')
+    return kinds.includes(kind) && folder && file === filenames[kind] + '.json' && !extra
+  })
   const rows = new Array(records.length)
   let next = 0
   async function take() {
@@ -172,20 +185,22 @@ async function scan(root, repo, vol) {
         const data = await read(root + relative(file))
         if (!object(data)) continue
         const folder = file.slice(0, file.lastIndexOf('/') + 1)
-        for (const key of ['path','article','pdf','proof','code','references_path']) {
+        for (const key of ['path','article','pdf','tex','proof','code','references_path']) {
           const path = data[key]
-          if (relative(path) && !path.startsWith('entries/')) data[key] = folder + path
+          if (relative(path) && !kinds.includes(path.split('/')[0])) data[key] = folder + path
         }
         if (!data.path && !data.article && !data.pdf) data.path = file
-        rows[index] = data
+        rows[index] = {kind: file.split('/')[0], data}
       } catch {
         // An individual metadata error leaves the other records available.
       }
     }
   }
   await Promise.all(Array.from({length: Math.min(3, records.length)}, take))
-  if (rows.includes(undefined)) vol.warnings.push('Some entry files could not be read.')
-  return rows
+  if (rows.includes(undefined)) vol.warnings.push('Some record files could not be read.')
+  const all = groups(() => [])
+  for (const row of rows) if (row) all[row.kind].push(row.data)
+  return all
 }
 
 async function describe(repo) {
@@ -200,33 +215,41 @@ async function describe(repo) {
   } catch { issue = 'Volume metadata could not be read.' }
   const vol = publication(repo, meta, branch)
   if (issue) vol.warnings.push(issue)
-  // Select one source of entry metadata. Never fetch complete manuscripts.
-  let rows = Array.isArray(meta.entries) ? meta.entries : null
-  if (meta.entry_index === 'auto') {
-    try { rows = await scan(root, repo, vol) }
+  // One discovery mode for the whole volume. Never download manuscripts.
+  const path = meta.entry_index ?? (/\.json$/i.test(text(meta.catalog)) ? meta.catalog : '')
+  let index = meta
+  if (path === 'auto') {
+    try { index = await scan(root, repo, vol) }
     catch {
       vol.warnings.push('Folder listing unavailable or incomplete. Open the volume repository.')
       return vol
     }
-  } else if (!rows) {
-    const path = relative(meta.entry_index ?? (/\.json$/i.test(text(meta.catalog)) ? meta.catalog : 'catalog.json'))
+  } else if (!kinds.some(k => Array.isArray(meta[k]))) {
     try {
-      if (!path) throw new Error()
-      const json = await read(root + path)
-      rows = Array.isArray(json) ? json : json?.entries
-      if (!Array.isArray(rows)) throw new Error()
+      const file = relative(path || 'catalog.json')
+      if (!file) throw new Error()
+      const json = await read(root + file)
+      index = Array.isArray(json) ? {entries: json} : json
+      if (!object(index) || !kinds.some(k => Array.isArray(index[k]))) throw new Error()
     } catch {
-      vol.warnings.push('Entry index unavailable. Browse the repository for this volume.')
+      vol.warnings.push('Record index unavailable. Browse the repository for this volume.')
       return vol
     }
   }
-  for (const item of rows) {
-    if (!item) continue
-    const record = entry(item, vol)
-    if (record) vol.entries.push(record)
+  for (const kind of kinds) {
+    const rows = index[kind]
+    if (!Array.isArray(rows)) {
+      if (rows != null && !(kind === 'entries' && rows === vol.declared))
+        vol.warnings.push('Invalid list of ' + kind + '.')
+      continue
+    }
+    for (const row of rows) {
+      const item = record(row, vol, kind)
+      if (item) vol[kind].push(item)
+    }
+    if (vol[kind].length !== rows.length) vol.warnings.push('Some ' + kind + ' lack valid identifiers or titles.')
   }
-  if (vol.entries.length < rows.filter(Boolean).length) vol.warnings.push('Some entries lack an identifier or title.')
-  if (vol.declared !== null && vol.declared !== rows.length) {
+  if (vol.declared !== null && vol.declared !== vol.entries.length) {
     vol.warnings.push('The declared count differs from the entry index.')
   }
   return vol
@@ -250,23 +273,6 @@ export async function discover() {
   await Promise.all(Array.from({length: Math.min(6, repos.length)}, worker))
   volumes.sort((a, b) => compare(a.series, b.series) ||
     (a.number ?? Infinity) - (b.number ?? Infinity) || compare(a.title, b.title) || compare(a.name, b.name))
-  const seen = new Set()
-  const conflicts = new Set()
-  for (const v of volumes) {
-    for (const item of v.entries) {
-      const id = fold(item.id)
-      if (seen.has(id)) conflicts.add(id)
-      seen.add(id)
-    }
-  }
-  for (const v of volumes) {
-    if (conflicts.size) {
-      const initial = v.entries.length
-      v.entries = v.entries.filter(a => !conflicts.has(fold(a.id)))
-      if (v.entries.length !== initial) v.warnings.push('Duplicate identifiers were excluded from search.')
-    }
-    v.entries.sort((a, b) => compare(a.id, b.id))
-    for (const a of v.entries) if (a.updated > v.updated) v.updated = a.updated
-  }
+  connect(volumes, fold, compare)
   return volumes
 }

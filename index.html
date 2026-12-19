@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Browse problems and conjectures by series, discipline, subject, status, verification, original source, and volume.">
+  <meta name="description" content="Explore problems, research objects, problem families and articles across general and thematic volumes.">
   <meta name="author" content="Yang-Guang Yang">
   <meta name="theme-color" content="#faf9f5">
   <meta name="referrer" content="no-referrer">
@@ -11,8 +11,8 @@
   <title>Problems and Conjectures: Mathematics, Physics and Computer Science</title>
   <link rel="canonical" href="https://yangyangguang1991-tech.github.io/problems-and-conjectures-mathematics-physics-and-computer-science/">
   <link rel="icon" href="./assets/mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./assets/style.css?directory=2">
-  <script type="module" src="./assets/catalog.js?directory=2"></script>
+  <link rel="stylesheet" href="./assets/style.css?directory=3">
+  <script type="module" src="./assets/catalog.js?directory=3"></script>
 </head>
 <body id="top">
   <a class="skip" href="#browse">Skip to the index</a>
@@ -46,15 +46,24 @@
         </div>
       </div>
       <div class="workspace" hidden id="workspace">
+        <div class="tabs" role="group" aria-label="Browse the index">
+          <button type="button" data-view="entries" aria-pressed="true">Entries <span></span></button>
+          <button type="button" data-view="objects" aria-pressed="false">Research objects <span></span></button>
+          <button type="button" data-view="families" aria-pressed="false">Problem families <span></span></button>
+          <button type="button" data-view="articles" aria-pressed="false">Articles <span></span></button>
+          <button type="button" data-view="volumes" aria-pressed="false">Volumes <span></span></button>
+        </div>
         <div class="toolbar">
-          <div class="tabs" role="group" aria-label="View">
-            <button type="button" data-view="entries" aria-pressed="true">Entries</button>
-            <button type="button" data-view="volumes" aria-pressed="false">Volumes</button>
-          </div>
           <label class="search">
             <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="5.7"/><path d="m12 12 6 6"/></svg>
-            <input type="search" id="query" aria-label="Search the index" placeholder="Search by title, ID or source" autocomplete="off" spellcheck="false">
+            <input type="search" id="query" aria-label="Search the index" placeholder="Search by title, ID, author or source" autocomplete="off" spellcheck="false">
           </label>
+          <select id="volumeType" aria-label="Volume type">
+            <option value="">All volume types</option>
+            <option value="General">General volumes</option>
+            <option value="Thematic">Thematic volumes</option>
+            <option value="Unspecified">Type unspecified</option>
+          </select>
           <button class="control" id="toggle" type="button" aria-controls="filters" aria-expanded="true">
             <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M1 5h5m5 0h8M1 15h9m5 0h4"/><circle cx="8" cy="5" r="2.5"/><circle cx="12" cy="15" r="2.5"/></svg><span>Filters</span>
           </button>
@@ -68,9 +77,19 @@
           <label>Verification status<select id="verification"></select></label>
           <label>Original source<select id="source"></select></label>
           <label>Origin<select id="origin"></select></label>
+          <label>Research object<select id="objects"></select></label>
+          <label>Problem family<select id="families"></select></label>
+          <label>Article<select id="articles"></select></label>
+          <label>Article coverage<select id="coverage">
+            <option value="">Any coverage</option>
+            <option value="joint">Joint studies (2+ entries)</option>
+            <option value="single">Single entry</option>
+            <option value="unlinked">No linked entries</option>
+          </select></label>
         </div>
       </div>
       <div class="results-head" id="results-head" hidden>
+        <button class="action" id="back" type="button" hidden>← Back to results</button>
         <p id="counts" aria-live="polite" aria-atomic="true">Checking the public directory…</p>
         <div class="order">
           <button type="button" class="action" id="reset" hidden>Clear all</button>
@@ -83,6 +102,10 @@
             </select>
           </label>
         </div>
+      </div>
+      <div id="scope" hidden>
+        <span>Articles can address several problems. Each link shows the reported contribution to that problem.</span>
+        <button class="action" type="button" id="joint" aria-pressed="false">Joint studies only</button>
       </div>
       <div id="warnings" hidden></div>
       <div id="notice" role="status">
@@ -106,8 +129,9 @@
     <section id="about" aria-labelledby="about-heading">
       <h2 id="about-heading">About the index</h2>
       <div>
-        <p>Each series publishes independent volumes. Search across them by problem, source, or identifier. Use the filters to distinguish a question’s mathematical status from the evidence supporting that assessment.</p>
-        <p>Open an entry’s history to follow changes recorded by its volume. Cite the original formulation and the specific entry and edition you consulted. For this directory, use the <a href="https://github.com/yangyangguang1991-tech/problems-and-conjectures-mathematics-physics-and-computer-science/blob/main/CITATION.cff">index citation</a>.</p>
+        <p>General volumes bring together problems from several topics. Thematic volumes focus on one subject or collection. Follow a research object to the questions about it, or open a family to compare related formulations.</p>
+        <p>Joint studies address two or more indexed entries. Open an article’s connections to see which result applies to each question. Problem status and verification are recorded separately in each entry.</p>
+        <p>Cite the original formulation and the specific entry and edition you consulted. For this directory, use the <a href="https://github.com/yangyangguang1991-tech/problems-and-conjectures-mathematics-physics-and-computer-science/blob/main/CITATION.cff">index citation</a>.</p>
         <p><a class="out" href="https://github.com/yangyangguang1991-tech/problems-and-conjectures-mathematics-physics-and-computer-science/blob/main/CONTRIBUTING.md">Publishing and metadata guide</a></p>
       </div>
     </section>
