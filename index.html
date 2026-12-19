@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="An index of open problems, conjectures, partial results, and solutions in mathematics, physics, and computer science.">
+  <meta name="description" content="Browse problems and conjectures by series, discipline, subject, status, verification, original source, and volume.">
   <meta name="author" content="Yang-Guang Yang">
   <meta name="theme-color" content="#faf9f5">
   <meta name="referrer" content="no-referrer">
@@ -11,17 +11,17 @@
   <title>Problems and Conjectures: Mathematics, Physics and Computer Science</title>
   <link rel="canonical" href="https://yangyangguang1991-tech.github.io/problems-and-conjectures-mathematics-physics-and-computer-science/">
   <link rel="icon" href="./assets/mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./assets/style.css">
-  <script type="module" src="./assets/catalog.js"></script>
+  <link rel="stylesheet" href="./assets/style.css?directory=2">
+  <script type="module" src="./assets/catalog.js?directory=2"></script>
 </head>
 <body id="top">
-  <a class="skip" href="#volumes">Skip to volumes</a>
+  <a class="skip" href="#browse">Skip to the index</a>
   <header class="wrap">
     <a class="brand" href="#top" aria-label="PC-MPCS home">
       <img src="./assets/mark.svg" width="40" height="40" alt="">PC-MPCS
     </a>
     <nav aria-label="Main">
-      <a href="#volumes">Volumes</a>
+      <a href="#browse">Browse</a>
       <a href="#about">About</a>
       <a href="https://github.com/yangyangguang1991-tech/problems-and-conjectures-mathematics-physics-and-computer-science" class="out">GitHub</a>
     </nav>
@@ -29,45 +29,86 @@
   <main class="wrap">
     <section class="cover" aria-labelledby="title">
       <div>
-        <p class="eyebrow">Problem index</p>
-        <h1 id="title">Problems and <br>Conjectures: <br><em>Mathematics, Physics and <br>Computer Science</em></h1>
+        <p class="eyebrow">Research collection</p>
+        <h1 id="title">Problems and Conjectures: <br><em>Mathematics, Physics and Computer Science</em></h1>
         <p class="byline">Yang-Guang Yang<span aria-hidden="true"></span><a href="https://orcid.org/0000-0001-9236-7544" class="out">ORCID</a></p>
       </div>
       <img class="figure" src="./assets/field.svg" alt="" width="560" height="360">
     </section>
-    <section id="volumes" aria-labelledby="volumes-heading">
+    <section id="browse" aria-labelledby="browse-title">
       <div class="section-head">
-        <h2 id="volumes-heading">Volumes</h2>
-        <a href="https://github.com/search?q=user%3Ayangyangguang1991-tech+topic%3Apc-mpcs-volume&amp;type=repositories" class="out">Browse on GitHub</a>
+        <h2 id="browse-title">Research index</h2>
+        <div class="sources">
+          <button type="button" class="action" id="refresh">
+            <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8a7 7 0 1 0-.45 5M17 3v5h-5"/></svg>Refresh
+          </button>
+          <a href="https://github.com/search?q=user%3Ayangyangguang1991-tech+topic%3Apc-mpcs-volume&amp;type=repositories" class="out">GitHub search</a>
+        </div>
       </div>
-      <div id="tools" hidden>
-        <label class="search">
-          <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-            <circle cx="8" cy="8" r="5.7"/><path d="m12 12 6 6"/>
-          </svg>
-          <input type="search" id="query" aria-label="Search volumes" placeholder="Search by title, series or identifier" autocomplete="off">
-        </label>
-        <select id="subject" aria-label="Filter by subject" hidden><option value="">All subjects</option></select>
-        <p id="counts" aria-live="polite"></p>
+      <div class="workspace" hidden id="workspace">
+        <div class="toolbar">
+          <div class="tabs" role="group" aria-label="View">
+            <button type="button" data-view="entries" aria-pressed="true">Entries</button>
+            <button type="button" data-view="volumes" aria-pressed="false">Volumes</button>
+          </div>
+          <label class="search">
+            <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="5.7"/><path d="m12 12 6 6"/></svg>
+            <input type="search" id="query" aria-label="Search the index" placeholder="Search by title, ID or source" autocomplete="off" spellcheck="false">
+          </label>
+          <button class="control" id="toggle" type="button" aria-controls="filters" aria-expanded="true">
+            <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M1 5h5m5 0h8M1 15h9m5 0h4"/><circle cx="8" cy="5" r="2.5"/><circle cx="12" cy="15" r="2.5"/></svg><span>Filters</span>
+          </button>
+        </div>
+        <div id="filters" role="group" aria-label="Browse by">
+          <label>Series<select id="series"></select></label>
+          <label>Discipline<select id="discipline"></select></label>
+          <label>Subject<select id="subject"></select></label>
+          <label>Volume<select id="volume"></select></label>
+          <label>Problem status<select id="status"></select></label>
+          <label>Verification status<select id="verification"></select></label>
+          <label>Original source<select id="source"></select></label>
+          <label>Origin<select id="origin"></select></label>
+        </div>
       </div>
-      <div class="notice" id="notice" role="status">
-        <svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <div class="results-head" id="results-head" hidden>
+        <p id="counts" aria-live="polite" aria-atomic="true">Checking the public directory…</p>
+        <div class="order">
+          <button type="button" class="action" id="reset" hidden>Clear all</button>
+          <label>Sort by
+            <select id="sort">
+              <option value="series">Series &amp; volume</option>
+              <option value="updated">Recently updated</option>
+              <option value="title">Title</option>
+              <option value="id">Identifier</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div id="warnings" hidden></div>
+      <div id="notice" role="status">
+        <svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M5 10q9-3 19 3 10-6 19-3v26q-9-3-19 3-10-6-19-3ZM24 13v26"/>
           <path d="M10 16q4-1 9 1m-9 5q4-1 9 1m10-6q5-2 9-1m-9 7q5-2 9-1"/>
         </svg>
         <div>
-          <h3 id="status">Research directory</h3>
-          <p id="detail">Open the directory on GitHub if the list does not load.</p>
+          <h3 id="message">Public directory</h3>
+          <p id="detail">Enable JavaScript to browse here, or use GitHub search to find the volumes.</p>
         </div>
-        <button id="retry" type="button" hidden>Try again</button>
+        <button class="control" type="button" id="retry" hidden>Try again</button>
       </div>
       <div id="library"></div>
+      <nav id="pager" aria-label="Results" hidden>
+        <button type="button" class="control" id="prev">Previous</button>
+        <span id="position"></span>
+        <button type="button" class="control" id="next">Next</button>
+      </nav>
     </section>
     <section id="about" aria-labelledby="about-heading">
       <h2 id="about-heading">About the index</h2>
       <div>
-        <p>This index brings together problems and conjectures in mathematics, physics, and computer science. Each volume has its own repository, where readers can follow a question from its original statement through partial results, proofs, or counterexamples.</p>
-        <p>Check the assumptions and status in the edition you consult. Cite the original source together with the entry identifier, volume, and edition. For the directory itself, use the <a href="https://github.com/yangyangguang1991-tech/problems-and-conjectures-mathematics-physics-and-computer-science/blob/main/CITATION.cff">index citation</a>.</p>
+        <p>Each series publishes independent volumes. Search across them by problem, source, or identifier. Use the filters to distinguish a question’s mathematical status from the evidence supporting that assessment.</p>
+        <p>Open an entry’s history to follow changes recorded by its volume. Cite the original formulation and the specific entry and edition you consulted. For this directory, use the <a href="https://github.com/yangyangguang1991-tech/problems-and-conjectures-mathematics-physics-and-computer-science/blob/main/CITATION.cff">index citation</a>.</p>
+        <p><a class="out" href="https://github.com/yangyangguang1991-tech/problems-and-conjectures-mathematics-physics-and-computer-science/blob/main/CONTRIBUTING.md">Publishing and metadata guide</a></p>
       </div>
     </section>
   </main>

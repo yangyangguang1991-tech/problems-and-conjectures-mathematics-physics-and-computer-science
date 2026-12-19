@@ -11,4 +11,4 @@ url: "https://yangyangguang1991-tech.github.io/problems-and-conjectures-mathemat
 license:
   - CC-BY-4.0
   - MIT
-abstract: "An index of independent volumes on problems and conjectures in mathematics, physics, and computer science, with references to partial results, proofs, and counterexamples."
+abstract: "A browser-based index of independent research volumes and individual problems in mathematics, physics, and computer science. Readers can filter entries by source, topic, status, and verification, and follow the recorded history of a question."

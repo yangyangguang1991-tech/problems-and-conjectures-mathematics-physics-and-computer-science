@@ -6,17 +6,25 @@ This index collects open problems and conjectures in mathematics, physics, and c
 
 **[Browse the volume index](https://yangyangguang1991-tech.github.io/problems-and-conjectures-mathematics-physics-and-computer-science/)** · [Find volumes on GitHub](https://github.com/search?q=user%3Ayangyangguang1991-tech+topic%3Apc-mpcs-volume&type=repositories)
 
-## Reading and citing a problem
+## Browse the collection
 
-Start with the precise statement and its assumptions. Check the status in the edition you are reading. A proof for a special case can leave the general problem open. Follow the cited sources for the original formulation and subsequent results.
+- **Entries** searches individual problems and conjectures across volumes. Search for an identifier, source, title, or keyword. Searches ignore accents and letter case.
+- **Volumes** lists the books, their editions, and the links supplied by each publisher. Switch views without losing the current filters.
+- **Filters** combine series, discipline, subject, volume, problem status, verification status, original source, and origin. Use **Recently updated** to follow changes. Expand **Research history** where the volume provides dated records.
 
-When citing a problem, give the original source and the entry identifier, volume, and edition you consulted. To cite the index itself, use [CITATION.cff](CITATION.cff).
+## Reading and citation
 
-## How the index works
+Check the exact hypotheses and edition. A special case can leave the general question open. A verification label describes the evidence reported by the volume. The directory makes no independent assessment of a proof or priority claim.
 
-The site builds the directory in the reader's browser from public repositories carrying the `pc-mpcs-volume` topic under the publishing account. Each repository supplies its own bibliographic metadata. The main branch contains only the site and its documentation.
+Cite the original formulation together with the entry identifier, volume, and edition consulted. For this index, see [CITATION.cff](CITATION.cff).
 
-[Publication and metadata guide](CONTRIBUTING.md)
+## Publish or update a volume
+
+Each series numbers its volumes independently. Each volume owns its manuscripts, entry metadata, releases, and revision history. Read the [publication guide](CONTRIBUTING.md) for automatic folder discovery, compact catalogs, and the entry format.
+
+The browser builds this directory from public, non-fork repositories carrying the `pc-mpcs-volume` topic under the publishing account. It reads their default branches and keeps results in memory. **Refresh** starts a new lookup. Removing the topic, making a repository private, or deleting it withdraws the listing once GitHub updates its public data.
+
+This repository contains the website and publication instructions. The directory has no write access to GitHub. Listing changes require no commits here.
 
 ## Licensing
 

@@ -1,0 +1,272 @@
+// Public discovery and normalization. This module has no persistent catalog.
+const owner = 'yangyangguang1991-tech'
+const hub = 'problems-and-conjectures-mathematics-physics-and-computer-science'
+const topic = 'pc-mpcs-volume'
+const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
+const compare = (a, b) => collator.compare(a, b)
+const object = value => value && typeof value === 'object' && !Array.isArray(value)
+const array = value => value == null ? [] : Array.isArray(value) ? value : [value]
+const text = (value, max = 180) => typeof value === 'string'
+  ? value.replace(/\s+/g, ' ').trim().slice(0, max) : ''
+const integer = (value, min = 0) => Number.isSafeInteger(value) && value >= min ? value : null
+export const fold = value => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim()
+const labels = values => {
+  const out = new Map()
+  for (const raw of array(values)) {
+    const value = text(raw)
+    if (value) out.set(fold(value), value)
+  }
+  return [...out.values()]
+}
+const disciplines = ['Mathematics', 'Physics', 'Computer Science']
+const mainArea = value => disciplines.find(s => fold(s) === fold(value))
+const date = value => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return ''
+  const d = new Date(value)
+  return Number.isFinite(d.getTime()) && d.toISOString().startsWith(value) ? value : ''
+}
+const relative = value => {
+  if (typeof value !== 'string' || value.length > 240) return ''
+  const parts = value.split('/')
+  if (!parts.every(s => /^[\w.-][\w. -]*$/.test(s) && s !== '.' && s !== '..')) return ''
+  return parts.map(encodeURIComponent).join('/')
+}
+function external(value) {
+  if (typeof value !== 'string' || value.length > 2048) return ''
+  try {
+    const u = new URL(value)
+    if (u.protocol !== 'https:' || u.username || u.password) return ''
+    // A volume's references must not relist an unpublished sibling.
+    const host = u.hostname.toLowerCase().replace(/\.$/, '')
+    const path = decodeURIComponent(u.pathname).toLowerCase().replace(/^\/+/, '')
+    if (host === owner + '.github.io' ||
+        (['github.com', 'www.github.com', 'raw.githubusercontent.com'].includes(host) &&
+         path.split('/')[0] === owner)) return ''
+    return u.href
+  } catch { return '' }
+}
+
+async function read(url, timeout = 12000) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeout)
+  try {
+    const response = await fetch(url, {
+      cache: 'no-store', credentials: 'omit', redirect: 'error', signal: controller.signal
+    })
+    if (!response.ok) throw new Error('Unavailable resource')
+    return await response.json()
+  } finally { clearTimeout(timer) }
+}
+async function repositories() {
+  const found = new Map()
+  for (let page = 1; ; page++) {
+    const url = new URL('https://api.github.com/users/' + owner + '/repos')
+    url.search = new URLSearchParams({
+      type: 'owner', sort: 'full_name', direction: 'asc', per_page: 100, page
+    })
+    const rows = await read(url, 18000)
+    if (!Array.isArray(rows)) throw new Error('Invalid repository list')
+    for (const repo of rows) {
+      if (repo?.owner?.login?.toLowerCase() !== owner || repo.private !== false ||
+          repo.fork !== false || !relative(repo.name) || repo.name.includes('/') ||
+          repo.name.toLowerCase() === hub || !repo.id) continue
+      if (!Array.isArray(repo.topics)) throw new Error('Missing topic data')
+      if (repo.topics.includes(topic)) found.set(repo.id, repo)
+    }
+    if (rows.length < 100) return [...found.values()]
+  }
+}
+
+function publication(repo, meta, branch) {
+  const url = 'https://github.com/' + owner + '/' + repo.name
+  const version = text(meta.version, 60)
+  const edition = /^v?\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(version) ? 'v' + version.replace(/^v/, '') : ''
+  const title = text(meta.title, 300) || repo.name
+  const area = text(meta.subject)
+  const fields = labels(meta.disciplines ?? meta.discipline)
+  if (!fields.length && mainArea(area)) fields.push(mainArea(area))
+  const subjects = labels([...(mainArea(area) ? [] : [area]), ...array(meta.subjects)])
+  const identifier = text(meta.identifier, 80)
+  const series = text(meta.series) || title
+  const number = integer(meta.volume, 1)
+  const description = text(meta.description, 620) || text(repo.description, 620)
+  const base = url + '/blob/' + branch + '/'
+  const links = new Map()
+  for (const [title, path] of [['Guide', meta.guide], ['Catalog', meta.catalog]]) {
+    if (relative(path)) links.set(base + relative(path), title)
+  }
+  links.set(url, 'Repository')
+  links.set(url + (edition ? '/releases/latest' : '/releases'), edition ? 'Latest release' : 'Releases')
+  if (edition) {
+    for (const asset of array(meta.downloads)) {
+      if (typeof asset?.file === 'string' && /^[a-z0-9][\w.-]{0,199}$/i.test(asset.file)) {
+        links.set(url + '/releases/download/' + edition + '/' + asset.file, text(asset.label, 50) || asset.file)
+      }
+    }
+  }
+  return {
+    name: repo.name, url, base, branch, identifier, title, series, number, edition,
+    language: text(meta.language, 50), description, links, declared: integer(meta.entries),
+    disciplines: fields, subjects, entries: [], warnings: [],
+    updated: date(meta.updated) || date(text(repo.pushed_at).slice(0, 10)),
+    terms: fold([repo.name, identifier, title, series, number, edition, description, ...fields, ...subjects].join(' '))
+  }
+}
+
+function reference(s) {
+  if (typeof s === 'string') s = { name: s }
+  const name = text(s?.name) || text(s?.title)
+  const id = text(s?.identifier ?? s?.id, 120)
+  const url = external(s?.url)
+  return { name: name || (url ? new URL(url).hostname : ''), id, url }
+}
+function entry(row, vol) {
+  if (!object(row)) return null
+  const id = text(row.global_id) || text(row.identifier) || text(row.id)
+  const title = text(row.title, 380)
+  if (!id || !title) return null
+  const fields = labels(row.disciplines ?? row.discipline)
+  const subjects = labels([...array(row.subject), ...array(row.subjects), ...array(row.topics), row.field])
+  if (!fields.length) fields.push(...vol.disciplines)
+  if (!subjects.length) subjects.push(...vol.subjects)
+  const raw = row.sources ?? row.original_source ?? row.source
+  const refs = array(raw).map(s => reference(typeof s === 'string' && !Array.isArray(raw)
+    ? {name: s, identifier: row.source_id, url: row.source_url} : s)).filter(s => s.name)
+  const history = array(row.history).filter(object).map(item => ({
+    date: date(item.date), status: text(item.status, 90), note: text(item.note ?? item.summary, 900),
+    url: external(item.url)
+  })).filter(item => item.note || item.status).sort((a, b) => compare(b.date, a.date))
+  const updated = date(row.updated) || history[0]?.date || ''
+  const status = text(row.status, 90)
+  const verification = labels(row.verification ?? row.verification_status)
+  const origin = text(row.origin, 90)
+  const type = text(row.type, 90)
+  const summary = text(row.summary ?? row.description ?? row.abstract, 1250)
+  const links = new Map()
+  for (const [label, value] of [['Entry', row.path], ['Article', row.article], ['PDF', row.pdf],
+    ['Proof', row.proof], ['Code', row.code], ['References', row.references_path]]) {
+    const path = relative(value)
+    if (path) links.set(vol.base + path, label)
+  }
+  const terms = fold([id, title, type, origin, status, summary, updated, ...fields, ...subjects,
+    ...verification, ...refs.flatMap(s => [s.name, s.id]), ...labels(row.keywords)].join(' '))
+  return {id, title, type, summary, status, verification, origin, disciplines: fields, subjects,
+    refs, history, updated, links, terms, volume: vol}
+}
+
+// Folder discovery is opt-in. Read only the metadata files on the default branch.
+async function scan(root, repo, vol) {
+  const ref = encodeURIComponent(repo.default_branch || 'main')
+  const tree = await read('https://api.github.com/repos/' + owner + '/' + repo.name +
+    '/git/trees/' + ref + '?recursive=1', 18000)
+  if (!Array.isArray(tree?.tree) || tree.truncated !== false) throw new Error('Incomplete tree')
+  const records = tree.tree.filter(f => f.type === 'blob' && /^entries\/[\w.-]+\/ENTRY\.json$/.test(f.path) &&
+    relative(f.path))
+  const rows = new Array(records.length)
+  let next = 0
+  async function take() {
+    while (next < records.length) {
+      const index = next++
+      const file = records[index].path
+      try {
+        const data = await read(root + relative(file))
+        if (!object(data)) continue
+        const folder = file.slice(0, file.lastIndexOf('/') + 1)
+        for (const key of ['path','article','pdf','proof','code','references_path']) {
+          const path = data[key]
+          if (relative(path) && !path.startsWith('entries/')) data[key] = folder + path
+        }
+        if (!data.path && !data.article && !data.pdf) data.path = file
+        rows[index] = data
+      } catch {
+        // An individual metadata error leaves the other records available.
+      }
+    }
+  }
+  await Promise.all(Array.from({length: Math.min(3, records.length)}, take))
+  if (rows.includes(undefined)) vol.warnings.push('Some entry files could not be read.')
+  return rows
+}
+
+async function describe(repo) {
+  const branch = relative(repo.default_branch) || 'main'
+  const root = 'https://raw.githubusercontent.com/' + owner + '/' + repo.name + '/refs/heads/' + branch + '/'
+  let meta = {}
+  let issue = ''
+  try {
+    const result = await read(root + 'volume.json')
+    if (!object(result)) throw new Error()
+    meta = result
+  } catch { issue = 'Volume metadata could not be read.' }
+  const vol = publication(repo, meta, branch)
+  if (issue) vol.warnings.push(issue)
+  // Select one source of entry metadata. Never fetch complete manuscripts.
+  let rows = Array.isArray(meta.entries) ? meta.entries : null
+  if (meta.entry_index === 'auto') {
+    try { rows = await scan(root, repo, vol) }
+    catch {
+      vol.warnings.push('Folder listing unavailable or incomplete. Open the volume repository.')
+      return vol
+    }
+  } else if (!rows) {
+    const path = relative(meta.entry_index ?? (/\.json$/i.test(text(meta.catalog)) ? meta.catalog : 'catalog.json'))
+    try {
+      if (!path) throw new Error()
+      const json = await read(root + path)
+      rows = Array.isArray(json) ? json : json?.entries
+      if (!Array.isArray(rows)) throw new Error()
+    } catch {
+      vol.warnings.push('Entry index unavailable. Browse the repository for this volume.')
+      return vol
+    }
+  }
+  for (const item of rows) {
+    if (!item) continue
+    const record = entry(item, vol)
+    if (record) vol.entries.push(record)
+  }
+  if (vol.entries.length < rows.filter(Boolean).length) vol.warnings.push('Some entries lack an identifier or title.')
+  if (vol.declared !== null && vol.declared !== rows.length) {
+    vol.warnings.push('The declared count differs from the entry index.')
+  }
+  return vol
+}
+
+export async function discover() {
+  const repos = await repositories()
+  const volumes = []
+  let cursor = 0
+  async function worker() {
+    while (cursor < repos.length) {
+      const repo = repos[cursor++]
+      try { volumes.push(await describe(repo)) }
+      catch {
+        const fallback = publication(repo, {}, relative(repo.default_branch) || 'main')
+        fallback.warnings.push('The volume record could not be processed.')
+        volumes.push(fallback)
+      }
+    }
+  }
+  await Promise.all(Array.from({length: Math.min(6, repos.length)}, worker))
+  volumes.sort((a, b) => compare(a.series, b.series) ||
+    (a.number ?? Infinity) - (b.number ?? Infinity) || compare(a.title, b.title) || compare(a.name, b.name))
+  const seen = new Set()
+  const conflicts = new Set()
+  for (const v of volumes) {
+    for (const item of v.entries) {
+      const id = fold(item.id)
+      if (seen.has(id)) conflicts.add(id)
+      seen.add(id)
+    }
+  }
+  for (const v of volumes) {
+    if (conflicts.size) {
+      const initial = v.entries.length
+      v.entries = v.entries.filter(a => !conflicts.has(fold(a.id)))
+      if (v.entries.length !== initial) v.warnings.push('Duplicate identifiers were excluded from search.')
+    }
+    v.entries.sort((a, b) => compare(a.id, b.id))
+    for (const a of v.entries) if (a.updated > v.updated) v.updated = a.updated
+  }
+  return volumes
+}
