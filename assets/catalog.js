@@ -1,4 +1,4 @@
-import {discover, fold} from './data.js?directory=3'
+import {discover, fold} from './data.js?directory=4'
 import {kinds, groups} from './relations.js?directory=3'
 
 const noun = {entries:'entry', objects:'research object', families:'problem family', articles:'article', volumes:'volume'}
@@ -76,7 +76,8 @@ function connections(item) {
     const adjacent = item.related[kind]
     if (!adjacent.size) continue
     const details = el('details')
-    details.append(el('summary', headings[kind] + ' (' + adjacent.size + ')'))
+    const title = kind === 'entries' && item.kind === 'entries' ? 'Related entries' : headings[kind]
+    details.append(el('summary', title + ' (' + adjacent.size + ')'))
     function populate() {
       if (!details.open || details.children.length > 1) return
       const list = el('ul')

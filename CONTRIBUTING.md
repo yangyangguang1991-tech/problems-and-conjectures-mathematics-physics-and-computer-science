@@ -60,6 +60,7 @@ Set `volume_type` to `general` or `thematic`. Volumes without a recognized value
 | `entries` | Nonnegative count for comparison, or the inline list described below. Omit counts if they would require manual updates. |
 | `version` | Edition with an optional leading v and three numeric components. Supply it when a release exists. |
 | `guide`, `catalog` | Paths to the reader's guide and catalog, relative to the volume root. |
+| `related`, `article_index` | Paths from the volume root to a cross-reference list and an index of papers, respectively. |
 | `downloads` | List of objects containing `file` and `label`. The asset must exist on the corresponding release tag with a leading v. Use simple ASCII file names with letters, digits, dots, underscores, and hyphens. |
 | `licenses` | Optional rights information. Maintain the applicable license texts within each volume. |
 
@@ -115,6 +116,7 @@ Every record needs a collection-wide text identifier (up to 180 characters) and 
 | `sources` | Original sources with stable names and their own identifiers. Give an HTTPS link where available. Names populate the source filter. Both names and identifiers are searchable. |
 | `summary`, `keywords` | Plain English summary and optional search terms. Use readable text in the directory. Keep typeset mathematics in the article. |
 | `path`, `article`, `pdf`, `tex`, `proof`, `code`, `references_path` | Optional links to files in this volume. Supply only existing files. Use forward slashes, ASCII letters, digits, dots, spaces, hyphens, or underscores. Absolute paths, parent directory segments, and full URLs are excluded. |
+| `extension` | For an additional paper, supply an object with any of the file paths `article`, `proof`, `text`, `program` and `expected`. Extra files can use descriptive keys in lowercase letters with underscores. Include the filename extension. The same path conventions apply. |
 | `updated`, `history` | Give a calendar date and an optional list of milestones with date, status, note, and external HTTPS evidence URL. The latest dated event supplies the update date when the field is omitted. History is displayed newest first. |
 
 Provide complete labels, including their capitalization, consistently across a series. Search ignores case and accents. Filters combine by intersection on the same entry. Multiple subjects or sources do not multiply the entry count. Each volume has a separate row in the volume view, even when it currently has no indexable entries.

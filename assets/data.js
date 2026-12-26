@@ -48,16 +48,56 @@ function external(value) {
   } catch { return '' }
 }
 
+class TemporaryFailure extends Error {}
 async function read(url, timeout = 12000) {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeout)
-  try {
-    const response = await fetch(url, {
-      cache: 'no-store', credentials: 'omit', redirect: 'error', signal: controller.signal
-    })
-    if (!response.ok) throw new Error('Unavailable resource')
-    return await response.json()
-  } finally { clearTimeout(timer) }
+  // Keep a transient failure from dropping a whole volume or its links.
+  const deadline = Date.now() + timeout * 2
+  for (let attempt = 0; ; attempt++) {
+    const remaining = deadline - Date.now()
+    if (remaining <= 0) throw new TemporaryFailure('Request timed out')
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), Math.min(timeout, remaining))
+    let response
+    let delay = 300 * 2 ** attempt
+    try {
+      response = await fetch(url, {
+        cache: 'no-store', credentials: 'omit', redirect: 'error', signal: controller.signal
+      })
+      if (!response.ok) throw new Error('Unavailable resource')
+      return await response.json()
+    } catch (error) {
+      if (response && !response.ok && ![408, 500, 502, 503, 504].includes(response.status)) throw error
+      if (response?.ok && error instanceof SyntaxError) throw error
+      const after = response?.headers.get('Retry-After')
+      if (after) {
+        const ms = /^\d+$/.test(after) ? Number(after) * 1000 : Date.parse(after) - Date.now()
+        if (Number.isFinite(ms)) delay = Math.max(delay, ms)
+      }
+      if (Date.now() + delay >= deadline && after) throw error
+      if (attempt >= 4 || Date.now() + delay >= deadline) throw new TemporaryFailure('File unavailable')
+    } finally { clearTimeout(timer) }
+    await new Promise(resolve => setTimeout(resolve, delay))
+  }
+}
+
+// Read public JSON only. A bounded number of metadata files can be recovered
+// from the same repository if the raw file host is temporarily unavailable.
+function metadataReader(repo, branch, budget) {
+  const base = owner + '/' + repo.name + '/'
+  const root = 'https://raw.githubusercontent.com/' + base + 'refs/heads/' + branch + '/'
+  return async path => {
+    try { return await read(root + path) }
+    catch (error) {
+      if (!(error instanceof TemporaryFailure) || budget.left <= 0) throw error
+      budget.left--
+      const url = 'https://api.github.com/repos/' + base + 'contents/' + path +
+        '?ref=' + encodeURIComponent(repo.default_branch || 'main')
+      const file = await read(url)
+      if (file?.type !== 'file' || file.encoding !== 'base64' || typeof file.content !== 'string') throw error
+      const bytes = Uint8Array.from(atob(file.content), c => c.charCodeAt(0))
+      return JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(bytes))
+    }
+  }
 }
 async function repositories() {
   const found = new Map()
@@ -97,7 +137,8 @@ function publication(repo, meta, branch) {
   const description = text(meta.description, 620) || text(repo.description, 620)
   const base = url + '/blob/' + branch + '/'
   const links = new Map()
-  for (const [title, path] of [['Guide', meta.guide], ['Catalog', meta.catalog]]) {
+  for (const [title, path] of [['Guide', meta.guide], ['Catalog', meta.catalog],
+    ['Related entries', meta.related], ['Article index', meta.article_index]]) {
     if (relative(path)) links.set(base + relative(path), title)
   }
   links.set(url, 'Repository')
@@ -124,6 +165,16 @@ function reference(s) {
   const id = text(s?.identifier ?? s?.id, 120)
   const url = external(s?.url)
   return { name: name || (url ? new URL(url).hostname : ''), id, url }
+}
+const extensionFiles = {
+  article: 'Extension PDF', proof: 'Extension TeX', text: 'Extension text',
+  program: 'Extension code', expected: 'Expected output'
+}
+function fileFields(extension) {
+  if (!object(extension)) return []
+  return Object.keys(extension).filter(key => Object.hasOwn(extensionFiles, key) ||
+    (key !== 'title' && /^[a-z][a-z_]{0,39}$/.test(key) &&
+     /\.[a-z][a-z0-9]{0,11}$/i.test(relative(extension[key]))))
 }
 function record(row, vol, kind) {
   if (!object(row)) return null
@@ -155,6 +206,14 @@ function record(row, vol, kind) {
     const path = relative(value)
     if (path) links.set(vol.base + path, label)
   }
+  if (kind === 'entries') {
+    for (const field of fileFields(row.extension)) {
+      const label = Object.hasOwn(extensionFiles, field) ? extensionFiles[field]
+        : field[0].toUpperCase() + field.slice(1).replaceAll('_', ' ')
+      const path = relative(row.extension[field])
+      if (path && !links.has(vol.base + path)) links.set(vol.base + path, label)
+    }
+  }
   const doi = text(row.doi, 256).replace(/^https:\/\/doi\.org\//i, '')
   if (/^10\.\d{4,9}\/\S+$/.test(doi)) links.set('https://doi.org/' + doi, 'DOI')
   const terms = fold([id, title, type, doi, ...authors, origin, status, summary, updated, ...fields, ...subjects,
@@ -164,7 +223,7 @@ function record(row, vol, kind) {
 }
 
 // Folder discovery is opt-in. Read only the metadata files on the default branch.
-async function scan(root, repo, vol) {
+async function scan(readFile, repo, vol) {
   const ref = encodeURIComponent(repo.default_branch || 'main')
   const tree = await read('https://api.github.com/repos/' + owner + '/' + repo.name +
     '/git/trees/' + ref + '?recursive=1', 18000)
@@ -182,13 +241,17 @@ async function scan(root, repo, vol) {
       const index = next++
       const file = records[index].path
       try {
-        const data = await read(root + relative(file))
+        const data = await readFile(relative(file))
         if (!object(data)) continue
         const folder = file.slice(0, file.lastIndexOf('/') + 1)
-        for (const key of ['path','article','pdf','tex','proof','code','references_path']) {
-          const path = data[key]
-          if (relative(path) && !kinds.includes(path.split('/')[0])) data[key] = folder + path
+        function resolvePaths(record, keys) {
+          for (const key of keys) {
+            const path = record[key]
+            if (relative(path) && !kinds.includes(path.split('/')[0])) record[key] = folder + path
+          }
         }
+        resolvePaths(data, ['path','article','pdf','tex','proof','code','references_path'])
+        if (object(data.extension)) resolvePaths(data.extension, fileFields(data.extension))
         if (!data.path && !data.article && !data.pdf) data.path = file
         rows[index] = {kind: file.split('/')[0], data}
       } catch {
@@ -203,13 +266,13 @@ async function scan(root, repo, vol) {
   return all
 }
 
-async function describe(repo) {
+async function describe(repo, budget) {
   const branch = relative(repo.default_branch) || 'main'
-  const root = 'https://raw.githubusercontent.com/' + owner + '/' + repo.name + '/refs/heads/' + branch + '/'
+  const readFile = metadataReader(repo, branch, budget)
   let meta = {}
   let issue = ''
   try {
-    const result = await read(root + 'volume.json')
+    const result = await readFile('volume.json')
     if (!object(result)) throw new Error()
     meta = result
   } catch { issue = 'Volume metadata could not be read.' }
@@ -219,7 +282,7 @@ async function describe(repo) {
   const path = meta.entry_index ?? (/\.json$/i.test(text(meta.catalog)) ? meta.catalog : '')
   let index = meta
   if (path === 'auto') {
-    try { index = await scan(root, repo, vol) }
+    try { index = await scan(readFile, repo, vol) }
     catch {
       vol.warnings.push('Folder listing unavailable or incomplete. Open the volume repository.')
       return vol
@@ -228,7 +291,7 @@ async function describe(repo) {
     try {
       const file = relative(path || 'catalog.json')
       if (!file) throw new Error()
-      const json = await read(root + file)
+      const json = await readFile(file)
       index = Array.isArray(json) ? {entries: json} : json
       if (!object(index) || !kinds.some(k => Array.isArray(index[k]))) throw new Error()
     } catch {
@@ -258,11 +321,12 @@ async function describe(repo) {
 export async function discover() {
   const repos = await repositories()
   const volumes = []
+  const budget = {left: 12}
   let cursor = 0
   async function worker() {
     while (cursor < repos.length) {
       const repo = repos[cursor++]
-      try { volumes.push(await describe(repo)) }
+      try { volumes.push(await describe(repo, budget)) }
       catch {
         const fallback = publication(repo, {}, relative(repo.default_branch) || 'main')
         fallback.warnings.push('The volume record could not be processed.')
